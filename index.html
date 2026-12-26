@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>शासकीय पूर्व माध्यमिक शाला सालामाली - School Management App (v35)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tab-panel { animation: fadeIn 0.2s ease-in-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sal-remark-box {
+      width: 100%;
+      min-width: 165px;
+      min-height: 54px;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      resize: vertical;
+    }
+    .print-period-text { display: none; font-weight: 700; }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10.5px !important;
+      }
+      .no-print { display: none !important; }
+      .tab-panel { display: none !important; }
+      .tab-panel.active-print { display: block !important; }
+      .print-card {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .period-select { display: none !important; }
+      .print-period-text { display: inline !important; }
+      .sal-remark-box {
+        border: none !important;
+        background: transparent !important;
+        min-height: 44px !important;
+        padding: 2px !important;
+      }
+      table { width: 100% !important; border-collapse: collapse !important; }
+      th, td {
+        border: 1px solid #334155 !important;
+        padding: 6px 5px !important;
+        color: #000000 !important;
+        background: transparent !important;
+        vertical-align: middle !important;
+      }
+      tbody tr { height: 54px !important; }
+      th {
+        background-color: #e2e8f0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
+    .sal-wrap-cell {
+      white-space: normal !important;
+      word-wrap: break-word !important;
+      overflow-wrap: break-word !important;
+      line-height: 1.35;
+      vertical-align: middle !important;
+    }
+    .sal-textarea {
+      width: 100%;
+      min-width: 120px;
+      min-height: 44px;
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: inherit;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      resize: vertical;
+      box-sizing: border-box;
+      background: #fff;
+    }
+    .sal-textarea-name { min-width: 140px; font-weight: 600; }
+    .sal-textarea-school { min-width: 130px; }
+    .sal-textarea-remark { min-width: 165px; min-height: 52px; }
+    @media print {
+      .sal-textarea {
+        border: none !important;
+        background: transparent !important;
+        resize: none !important;
+        overflow: visible !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 2px !important;
+        font-size: 10.5px !important;
+      }
+      .sal-wrap-cell, td {
+        white-space: normal !important;
+        word-wrap: break-word !important;
+        overflow-wrap: break-word !important;
+      }
+    }
+
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 text-white px-4 py-3 shadow-xl text-sm font-medium flex items-center gap-2">
+    <span id="toastIcon">✅</span>
+    <span id="toastMsg">सफलतापूर्वक सहेजा गया!</span>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
+      <h3 class="text-lg font-bold text-slate-900">हटाने की पुष्टि करें</h3>
+      <p id="confirmText" class="text-sm text-slate-600">क्या आप वाकई इस रिकॉर्ड को स्थायी रूप से हटाना चाहते हैं?</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">रद्द करें</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700">हटाएं</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-2xl shrink-0">🏫</div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight leading-snug">शासकीय पूर्व माध्यमिक शाला सालामाली</h1>
+          <p class="text-xs sm:text-sm text-blue-100 mt-0.5">
+            संकुल केंद्र जामपानी, विकासखंड दुलदुला, जिला जशपुर (छ.ग.) &nbsp;|&nbsp; <span class="font-semibold text-white">UDISE: 22030401602</span>
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-center">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-400 text-slate-900 px-3 py-1 text-xs font-bold shadow">★ Version 35.0</span>
+      </div>
+    </div>
+
+    <!-- Scrollable Navigation Tabs -->
+    <nav class="no-print border-t border-white/15 bg-blue-950/40">
+      <div class="max-w-7xl mx-auto px-2 sm:px-4 overflow-x-auto no-scrollbar flex items-center gap-1.5 py-2" role="tablist">
+        <button data-tab="teachers" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-blue-900 shadow-sm flex items-center gap-1.5">👨‍🏫 शिक्षक बायोडाटा</button>
+        <button data-tab="nonteaching" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-blue-100 hover:bg-white/10 flex items-center gap-1.5">🧑‍🔧 गैर-शिक्षकीय बायोडाटा</button>
+        <button data-tab="attendance" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-blue-100 hover:bg-white/10 flex items-center gap-1.5">📅 शिक्षक उपस्थिति</button>
+        <button data-tab="salary" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-blue-100 hover:bg-white/10 flex items-center gap-1.5">💰 वेतन भुगतान पत्रक</button>
+        <button data-tab="ifa" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-blue-100 hover:bg-white/10 flex items-center gap-1.5">💊 IFA मॉनिटरिंग</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-5 space-y-6">
+
+    <!-- ===================================================== -->
+    <!-- TAB 1: शिक्षक बायोडाटा                               -->
+    <!-- ===================================================== -->
+    <section id="panel-teachers" class="tab-panel active-print space-y-5">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-blue-900">1. शिक्षक बायोडाटा प्रपत्र (सभी बिंदु संपादन योग्य)</h2>
+          <button type="button" onclick="resetTeacherForm()" class="text-xs font-medium text-slate-600 hover:text-blue-700 px-3 py-1.5 rounded-lg border border-slate-200">नया फॉर्म</button>
+        </div>
+
+        <form id="teacherForm" class="space-y-4">
+          <input type="hidden" id="t_id" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">पूरा नाम (हिंदी में) *</label>
+              <input id="t_nameHi" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name (English)</label>
+              <input id="t_nameEn" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 uppercase" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">पिता / पति का नाम</label>
+              <input id="t_father" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">जन्म तिथि (DOB)</label>
+              <input id="t_dob" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">लिंग (Gender)</label>
+              <select id="t_gender" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="पुरुष">पुरुष</option>
+                <option value="महिला">महिला</option>
+                <option value="अन्य">अन्य</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">रक्त समूह (Blood Group)</label>
+              <input id="t_blood" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="O+, A+, B+" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">जाति (Caste)</label>
+              <input id="t_caste" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="उरांव / कंवर / राउत" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">श्रेणी (Category)</label>
+              <select id="t_category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="अ.ज.जा.">अ.ज.जा. (ST)</option>
+                <option value="अ.पि.व.">अ.पि.व. (OBC)</option>
+                <option value="अ.जा.">अ.जा. (SC)</option>
+                <option value="सामान्य">सामान्य</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">पदनाम (Designation) *</label>
+              <input id="t_designation" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">कर्मचारी कोड (Employee Code)</label>
+              <input id="t_empCode" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">प्रथम नियुक्ति तिथि</label>
+              <input id="t_firstJoin" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">कार्यभार ग्रहण तिथि</label>
+              <input id="t_joinDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">प्रमोशन तिथि</label>
+              <input id="t_promoDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">वर्तमान शाला में पदस्थापना तिथि</label>
+              <input id="t_curJoin" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">नियुक्ति विषय</label>
+              <input id="t_apptSubject" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">वर्तमान में पढ़ाए जाने वाले विषय</label>
+              <input id="t_subjects" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">आधार नंबर (Aadhaar)</label>
+              <input id="t_aadhaar" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="XXXX-XXXX-XXXX" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">पैन कार्ड नंबर (PAN)</label>
+              <input id="t_pan" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 uppercase" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">वोटर आईडी नंबर (Voter ID)</label>
+              <input id="t_voterId" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 uppercase" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">मोबाइल नंबर *</label>
+              <input id="t_mobile" type="tel" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ई-मेल आईडी</label>
+              <input id="t_email" type="email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">बैंक खाता एवं IFSC</label>
+              <input id="t_bank" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">PRAN / GPF नंबर</label>
+              <input id="t_pran" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">शैक्षणिक एवं व्यावसायिक योग्यता</label>
+              <input id="t_qual" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">स्थायी / वर्तमान पता</label>
+              <input id="t_address" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">प्रशिक्षण एवं अतिरिक्त प्रभार</label>
+              <input id="t_training" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-sm transition">💾 सुरक्षित करें (Save)</button>
+            <button type="button" onclick="resetTeacherForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">रीसेट</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="print-card bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">शिक्षक बायोडाटा पंजी (Teacher Biodata Register)</h3>
+            <p class="text-xs text-slate-500">कुल रिकॉर्ड: <span id="teacherCount" class="font-bold text-blue-700">0</span></p>
+          </div>
+          <div class="no-print flex flex-wrap gap-2">
+            <button onclick="exportTeachersCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">📥 Excel CSV</button>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold">🖨️ A4 प्रिंट</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse border border-slate-200">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="border border-slate-200 p-2 text-left">क्र.</th>
+                <th class="border border-slate-200 p-2 text-left">नाम / पिता-पति / DOB</th>
+                <th class="border border-slate-200 p-2 text-left">रक्त / जाति / श्रेणी</th>
+                <th class="border border-slate-200 p-2 text-left">पदनाम / कोड</th>
+                <th class="border border-slate-200 p-2 text-left">कार्यभार / प्रमोशन / पदस्थापना</th>
+                <th class="border border-slate-200 p-2 text-left">नियुक्ति विषय / पढ़ाए विषय</th>
+                <th class="border border-slate-200 p-2 text-left">आधार / PAN / Voter ID</th>
+                <th class="border border-slate-200 p-2 text-left">मोबाइल / बैंक / योग्यता</th>
+                <th class="no-print border border-slate-200 p-2 text-center">कार्य</th>
+              </tr>
+            </thead>
+            <tbody id="teacherTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 2: गैर-शिक्षकीय बायोडाटा                          -->
+    <!-- ===================================================== -->
+    <section id="panel-nonteaching" class="tab-panel hidden space-y-5">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-blue-900">2. गैर-शिक्षकीय कर्मचारी बायोडाटा प्रपत्र</h2>
+          <button type="button" onclick="resetNonTeacherForm()" class="text-xs font-medium text-slate-600 hover:text-blue-700 px-3 py-1.5 rounded-lg border border-slate-200">नया फॉर्म</button>
+        </div>
+
+        <form id="nonTeacherForm" class="space-y-4">
+          <input type="hidden" id="nt_id" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">पूरा नाम *</label><input id="nt_name" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">पिता / पति का नाम</label><input id="nt_father" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">जन्म तिथि</label><input id="nt_dob" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">रक्त समूह / जाति</label><input id="nt_bloodCaste" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="O+ / उरांव" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">लिंग</label><select id="nt_gender" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="पुरुष">पुरुष</option><option value="महिला">महिला</option><option value="अन्य">अन्य</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">श्रेणी</label><select id="nt_category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="अ.ज.जा.">अ.ज.जा. (ST)</option><option value="अ.जा.">अ.जा. (SC)</option><option value="अ.पि.व.">अ.पि.व. (OBC)</option><option value="सामान्य">सामान्य</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मोबाइल नंबर *</label><input id="nt_mobile" type="tel" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">पद का नाम *</label><select id="nt_post" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="भृत्य (Peon)">भृत्य (Peon)</option><option value="स्वीपर (Sweeper)">स्वीपर (Sweeper)</option><option value="रसोइया (MDM Cook)">रसोइया (MDM Cook)</option><option value="लिपिक (Clerk)">लिपिक (Clerk)</option><option value="अन्य">अन्य</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">नियुक्ति प्रकार</label><select id="nt_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="अंशकालीन (Part-time)">अंशकालीन (Part-time)</option><option value="SHG / स्व-सहायता समूह">SHG / स्व-सहायता समूह</option><option value="मानदेय">मानदेय</option><option value="नियमित">नियमित</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">नियुक्ति / कार्य प्रारंभ तिथि</label><input id="nt_joinDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">आधार नंबर</label><input id="nt_aadhaar" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="XXXX-XXXX-XXXX" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">PAN / Voter ID</label><input id="nt_idDocs" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">बैंक नाम / खाता संख्या / IFSC</label><input id="nt_bank" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">उच्चतम शैक्षणिक योग्यता</label><input id="nt_qual" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">कार्य अनुभव (वर्ष)</label><input id="nt_exp" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">पता / आपातकालीन संपर्क</label><input id="nt_address" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-sm transition">💾 सुरक्षित करें</button>
+            <button type="button" onclick="resetNonTeacherForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">रीसेट</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="print-card bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">गैर-शिक्षकीय कर्मचारी बायोडाटा पंजी</h3>
+            <p class="text-xs text-slate-500">कुल रिकॉर्ड: <span id="ntCount" class="font-bold text-blue-700">0</span></p>
+          </div>
+          <div class="no-print flex flex-wrap gap-2">
+            <button onclick="exportNonTeachersCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">📥 Excel CSV</button>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold">🖨️ A4 प्रिंट</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse border border-slate-200">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="border border-slate-200 p-2 text-left">क्र.</th>
+                <th class="border border-slate-200 p-2 text-left">नाम / पिता-पति</th>
+                <th class="border border-slate-200 p-2 text-left">पद / प्रकार</th>
+                <th class="border border-slate-200 p-2 text-left">रक्त / जाति / श्रेणी</th>
+                <th class="border border-slate-200 p-2 text-left">आधार / PAN / Voter ID</th>
+                <th class="border border-slate-200 p-2 text-left">मोबाइल / बैंक</th>
+                <th class="border border-slate-200 p-2 text-left">योग्यता / अनुभव / पता</th>
+                <th class="no-print border border-slate-200 p-2 text-center">कार्य</th>
+              </tr>
+            </thead>
+            <tbody id="ntTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 3: शिक्षक उपस्थिति (16 -> 15 Auto Period)          -->
+    <!-- ===================================================== -->
+    <section id="panel-attendance" class="tab-panel hidden space-y-5">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-blue-900">3. मासिक शिक्षक उपस्थिति पंजी (16 से 15 चक्र)</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="attMonthSel" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white"></select>
+            <select id="attYearSel" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white"></select>
+            <span id="attPeriodBadge" class="text-xs font-bold bg-blue-50 text-blue-800 px-3 py-1.5 rounded-xl border border-blue-200"></span>
+            <button onclick="importTeachersToAttendance()" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold hover:bg-indigo-100">🔄 बायोडाटा से शिक्षक लाएं</button>
+          </div>
+        </div>
+        <form id="attQuickForm" class="flex flex-wrap gap-2 items-end">
+          <div class="flex-1 min-w-[180px]">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">शिक्षक का नाम जोड़ें</label>
+            <input id="attTeacherName" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="w-40">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">पदनाम</label>
+            <input id="attTeacherPost" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold">+ जोड़ें</button>
+        </form>
+      </div>
+
+      <div class="print-card bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="text-center mb-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">शिक्षक उपस्थिति पंजी — माह: <span id="attMonthLabel" class="text-blue-700"></span></h3>
+          <p class="text-xs sm:text-sm font-semibold text-slate-700">शासकीय पूर्व माध्यमिक शाला सालामाली, संकुल केंद्र जामपानी, विकासखंड दुलदुला, जिला जशपुर (छ.ग.)</p>
+          <p class="text-xs font-bold text-slate-800 mt-1">अवधि : दिनांक <span id="attFromLbl">16/11/2026</span> से दिनांक <span id="attToLbl">15/12/2026</span> तक</p>
+        </div>
+        <div class="no-print flex justify-end gap-2 mb-3">
+          <button onclick="exportAttendanceCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">📥 Excel CSV</button>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold">🖨️ A4 प्रिंट</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-[11px] border-collapse border border-slate-200" id="attTable">
+            <thead id="attTableHead" class="bg-slate-100 text-slate-700"></thead>
+            <tbody id="attTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 4: वेतन भुगतान पत्रक (16 -> 15 + Dropdowns + Auto) -->
+    <!-- ===================================================== -->
+    <section id="panel-salary" class="tab-panel hidden space-y-5">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-blue-900">4. वेतन भुगतान पत्रक (माह व अवधि नियंत्रण)</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="salMonthSel" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white"></select>
+            <select id="salYearSel" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white"></select>
+            <button type="button" onclick="syncSalaryFromAttendance(false)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">↻ उपस्थिति से ऑटो-भरें</button>
+          </div>
+        </div>
+
+        <form id="salaryForm" class="space-y-4">
+          <input type="hidden" id="s_id" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">कर्मचारी का नाम एवं पद *</label><input id="s_name" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">PRAN / GPF / Emp Code</label><input id="s_code" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मूल वेतन (Basic ₹) *</label><input id="s_basic" type="number" step="0.01" required value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">महंगाई भत्ता (DA ₹)</label><input id="s_da" type="number" step="0.01" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">HRA / अन्य भत्ते (₹)</label><input id="s_hra" type="number" step="0.01" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">कुल कटौती (₹)</label><input id="s_deduct" type="number" step="0.01" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">बैंक खाता / IFSC</label><input id="s_bank" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500" /></div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold">💾 सुरक्षित करें</button>
+            <button type="button" onclick="resetSalaryForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">रीसेट</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="print-card bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="text-center mb-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">वेतन भुगतान पत्रक — माह: <span id="salMonthLabel" class="text-blue-700"></span></h3>
+          <p class="text-xs sm:text-sm font-semibold text-slate-700">शासकीय पूर्व माध्यमिक शाला सालामाली, संकुल केंद्र जामपानी, विकासखंड दुलदुला, जिला जशपुर (छ.ग.)</p>
+          <div class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-bold text-slate-800">
+            <span>अवधि : दिनांक</span>
+            <select id="salFromDd" class="period-select rounded-lg border border-slate-300 px-2 py-1 bg-white text-xs"></select>
+            <span id="salFromPrint" class="print-period-text">16/11/2026</span>
+            <span>से दिनांक</span>
+            <select id="salToDd" class="period-select rounded-lg border border-slate-300 px-2 py-1 bg-white text-xs"></select>
+            <span id="salToPrint" class="print-period-text">15/12/2026</span>
+            <span>तक</span>
+          </div>
+        </div>
+        <div class="no-print flex justify-end gap-2 mb-3">
+          <button onclick="exportSalaryCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">📥 Excel CSV</button>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold">🖨️ A4 प्रिंट</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse border border-slate-200">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="border border-slate-200 p-2 text-left">क्र.</th>
+                <th class="border border-slate-200 p-2 text-left min-w-[145px]">नाम / पद</th>
+                <th class="border border-slate-200 p-2 text-left min-w-[135px]">शाला का नाम</th>
+                <th class="border border-slate-200 p-2 text-center">शिक्षा दिवस</th>
+                <th class="border border-slate-200 p-2 text-center">उपस्थिति (P)</th>
+                <th class="border border-slate-200 p-2 text-center">अवकाश</th>
+                <th class="border border-slate-200 p-2 text-right">मूल वेतन</th>
+                <th class="border border-slate-200 p-2 text-right">DA</th>
+                <th class="border border-slate-200 p-2 text-right">HRA/अन्य</th>
+                <th class="border border-slate-200 p-2 text-right">कुल देय</th>
+                <th class="border border-slate-200 p-2 text-right">कटौती</th>
+                <th class="border border-slate-200 p-2 text-right text-emerald-700">शुद्ध देय</th>
+                <th class="border border-slate-200 p-2 text-left min-w-[175px]">रिमार्क / टीप</th>
+                <th class="no-print border border-slate-200 p-2 text-center">कार्य</th>
+              </tr>
+            </thead>
+            <tbody id="salTableBody"></tbody>
+            <tfoot id="salTableFoot" class="bg-slate-50 font-bold text-slate-900"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 5: IFA मॉनिटरिंग (Auto Counting)                  -->
+    <!-- ===================================================== -->
+    <section id="panel-ifa" class="tab-panel hidden space-y-5">
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-blue-900">5. मंगलवार IFA मॉनिटरिंग (स्वचालित गणना)</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="ifaMonth" type="month" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+            <select id="ifaTabletType" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="नीली गोली (Blue)">नीली गोली (Blue)</option>
+              <option value="गुलाबी गोली (Pink)">गुलाबी गोली (Pink)</option>
+            </select>
+          </div>
+        </div>
+
+        <form id="ifaForm" class="space-y-4">
+          <input type="hidden" id="ifa_id" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">दाखिल क्रमांक</label><input id="ifa_admNo" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">विद्यार्थी का नाम *</label><input id="ifa_name" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">कक्षा *</label><select id="ifa_class" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="कक्षा 6">कक्षा 6</option><option value="कक्षा 7">कक्षा 7</option><option value="कक्षा 8">कक्षा 8</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">लिंग</label><select id="ifa_gender" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="बालक">बालक</option><option value="बालिका">बालिका</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मंगलवार 1</label><select id="ifa_t1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="✓">✓ सेवित</option><option value="A">A अनुपस्थित</option><option value="X">X इनकार</option><option value="R">R रोका गया</option><option value="">—</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मंगलवार 2</label><select id="ifa_t2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="✓">✓ सेवित</option><option value="A">A अनुपस्थित</option><option value="X">X इनकार</option><option value="R">R रोका गया</option><option value="">—</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मंगलवार 3</label><select id="ifa_t3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="✓">✓ सेवित</option><option value="A">A अनुपस्थित</option><option value="X">X इनकार</option><option value="R">R रोका गया</option><option value="">—</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मंगलवार 4</label><select id="ifa_t4" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="✓">✓ सेवित</option><option value="A">A अनुपस्थित</option><option value="X">X इनकार</option><option value="R">R रोका गया</option><option value="">—</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">मंगलवार 5</label><select id="ifa_t5" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="">—</option><option value="✓">✓ सेवित</option><option value="A">A अनुपस्थित</option><option value="X">X इनकार</option><option value="R">R रोका गया</option></select></div>
+            <div class="sm:col-span-3"><label class="block text-xs font-semibold text-slate-700 mb-1">टिप्पणी / प्रतिकूल प्रभाव</label><input id="ifa_remarks" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold">💾 सुरक्षित करें</button>
+            <button type="button" onclick="resetIfaForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">रीसेट</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="print-card bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl border border-blue-200 p-4 sm:p-5">
+        <h3 class="text-sm sm:text-base font-bold text-blue-900 mb-3">IFA डैशबोर्ड (एक नज़र में — Auto Count)</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+          <div class="bg-white rounded-xl p-3 border border-blue-100"><div class="text-[11px] text-slate-500">कुल छात्र</div><div id="ifaTotalStudents" class="text-lg font-bold text-slate-900">0</div></div>
+          <div class="bg-white rounded-xl p-3 border border-emerald-100"><div class="text-[11px] text-slate-500">4+ IFA सेवन</div><div id="ifa4PlusCount" class="text-lg font-bold text-emerald-700">0</div></div>
+          <div class="bg-white rounded-xl p-3 border border-blue-100"><label class="block text-[11px] text-slate-500 mb-1">प्रारंभिक स्टॉक</label><input id="ifaOpening" type="number" min="0" value="0" oninput="renderIFA()" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-bold" /></div>
+          <div class="bg-white rounded-xl p-3 border border-blue-100"><label class="block text-[11px] text-slate-500 mb-1">माह में प्राप्त</label><input id="ifaReceived" type="number" min="0" value="0" oninput="renderIFA()" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-bold" /></div>
+          <div class="bg-white rounded-xl p-3 border border-emerald-100"><div class="text-[11px] text-slate-500">कुल सेवित (Auto)</div><div id="ifaConsumed" class="text-lg font-bold text-emerald-700">0</div></div>
+          <div class="bg-white rounded-xl p-3 border border-amber-200"><div class="text-[11px] text-slate-500">शेष स्टॉक</div><div id="ifaClosing" class="text-lg font-bold text-amber-700">0</div></div>
+        </div>
+      </div>
+
+      <div class="print-card bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">विद्यार्थीवार IFA पंजी — माह: <span id="ifaMonthLabel" class="text-blue-700"></span></h3>
+            <p class="text-xs text-slate-500">टेबलेट प्रकार: <span id="ifaTabletLabel" class="font-semibold"></span></p>
+          </div>
+          <div class="no-print flex flex-wrap gap-2">
+            <button onclick="exportIfaCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">📥 Excel CSV</button>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold">🖨️ A4 प्रिंट</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm border-collapse border border-slate-200">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="border border-slate-200 p-2 text-left">क्र.</th>
+                <th class="border border-slate-200 p-2 text-left">दाखिल क्र.</th>
+                <th class="border border-slate-200 p-2 text-left">विद्यार्थी का नाम</th>
+                <th class="border border-slate-200 p-2 text-left">कक्षा / लिंग</th>
+                <th class="border border-slate-200 p-2 text-center">मंगल 1</th>
+                <th class="border border-slate-200 p-2 text-center">मंगल 2</th>
+                <th class="border border-slate-200 p-2 text-center">मंगल 3</th>
+                <th class="border border-slate-200 p-2 text-center">मंगल 4</th>
+                <th class="border border-slate-200 p-2 text-center">मंगल 5</th>
+                <th class="border border-slate-200 p-2 text-center font-bold">कुल गोलियाँ</th>
+                <th class="border border-slate-200 p-2 text-left">टिप्पणी</th>
+                <th class="no-print border border-slate-200 p-2 text-center">कार्य</th>
+              </tr>
+            </thead>
+            <tbody id="ifaTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="no-print text-center text-xs text-slate-500 py-5 border-t border-slate-200 bg-white mt-8">
+    शासकीय पूर्व माध्यमिक शाला सालामाली (UDISE: 22030401602) • School Management App v34.0
+  </footer>
+
+  <script>
+    const KEYS = {
+      teachers: 'salamali_v34_teachers',
+      nonTeaching: 'salamali_v34_non_teaching',
+      attendance: 'salamali_v34_teacher_attendance',
+      salary: 'salamali_v34_salary',
+      salaryRemarks: 'salamali_v34_salary_remarks',
+      ifa: 'salamali_v34_ifa',
+      ifaStock: 'salamali_v34_ifa_stock'
+    };
+
+    const DEFAULT_TEACHERS = [
+      {
+        id: 't1', nameHi: 'श्री मंगलनाथ सिंह', nameEn: 'MANGALNATH SINGH', father: '', dob: '1964-11-15',
+        gender: 'पुरुष', blood: '', caste: '', category: 'अ.ज.जा.', designation: 'प्रधान पाठक', empCode: '3250050055',
+        firstJoin: '1987-05-01', joinDate: '1987-05-01', promoDate: '2021-03-23', curJoin: '2021-04-03',
+        apptSubject: 'Social Science', subjects: 'So. Science, Sanskrit', aadhaar: '', pan: '', voterId: '',
+        mobile: '8120105425', email: 'mangalnathsingh1964@gmail.com', bank: '', pran: '',
+        address: 'सालामाली, दुलदुला, जशपुर (छ.ग.)', qual: 'B.Com', training: ''
+      },
+      {
+        id: 't2', nameHi: 'श्री राजन मिंज', nameEn: 'RAJAN MINJ', father: '', dob: '1988-09-19',
+        gender: 'पुरुष', blood: '', caste: '', category: 'अ.ज.जा.', designation: 'शिक्षक (एल.बी.)', empCode: '3250050539',
+        firstJoin: '2011-08-24', joinDate: '2011-08-24', promoDate: '', curJoin: '2011-08-24',
+        apptSubject: 'Maths', subjects: 'Maths, English', aadhaar: '', pan: '', voterId: '',
+        mobile: '9340125419', email: 'minjrajan681@gmail.com', bank: '', pran: '',
+        address: 'सालामाली, दुलदुला, जशपुर (छ.ग.)', qual: 'M.Sc.', training: ''
+      },
+      {
+        id: 't3', nameHi: 'श्री सुधीर कुमार कच्छप', nameEn: 'SUDHIR KUMAR KACHHAP', father: '', dob: '1984-06-24',
+        gender: 'पुरुष', blood: '', caste: '', category: 'अ.ज.जा.', designation: 'शिक्षक (एल.बी.)', empCode: '3250090853',
+        firstJoin: '2009-06-23', joinDate: '2009-06-29', promoDate: '2023-04-24', curJoin: '2023-04-27',
+        apptSubject: 'Science', subjects: 'Science, Hindi', aadhaar: '', pan: '', voterId: '',
+        mobile: '8103908696', email: 'nnnsudhirkachhap@gmail.com', bank: '', pran: '',
+        address: 'जशपुर नगर, जिला जशपुर (छ.ग.)', qual: 'B.Sc.', training: 'Eco Club नोडल'
+      }
+    ];
+
+    const DEFAULT_NON_TEACHERS = [
+      { id: 'nt1', name: 'श्री अशोक कुमार एक्का', father: '', dob: '', bloodCaste: '', gender: 'पुरुष', category: 'अ.ज.जा.', mobile: '', post: 'भृत्य (Peon)', type: 'अंशकालीन (Part-time)', joinDate: '', aadhaar: '', idDocs: '', bank: '', qual: '', exp: '', address: 'दिनांक 16/06/2026 से अनुपस्थित' },
+      { id: 'nt2', name: 'श्री अजय राम', father: '', dob: '', bloodCaste: '', gender: 'पुरुष', category: 'अ.ज.जा.', mobile: '', post: 'स्वीपर (Sweeper)', type: 'अंशकालीन (Part-time)', joinDate: '', aadhaar: '', idDocs: '', bank: '', qual: '', exp: '', address: '' },
+      { id: 'nt3', name: 'श्री महेंद्र राम', father: '', dob: '', bloodCaste: '', gender: 'पुरुष', category: 'अ.ज.जा.', mobile: '', post: 'रसोइया (MDM Cook)', type: 'SHG / स्व-सहायता समूह', joinDate: '', aadhaar: '', idDocs: '', bank: '', qual: '', exp: '', address: '' }
+    ];
+
+    const MONTHS_HI = ['जनवरी','फरवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
+
+    const getStore = (key, fallback) => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) { return fallback; }
+    };
+    const setStore = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    let pendingDeleteFn = null;
+    function askDelete(text, onConfirm) {
+      document.getElementById('confirmText').textContent = text;
+      pendingDeleteFn = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    document.getElementById('confirmCancelBtn').onclick = () => { pendingDeleteFn = null; document.getElementById('confirmModal').classList.add('hidden'); };
+    document.getElementById('confirmOkBtn').onclick = () => { if (pendingDeleteFn) pendingDeleteFn(); pendingDeleteFn = null; document.getElementById('confirmModal').classList.add('hidden'); };
+
+    function downloadCSV(filename, headers, rows) {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      showToast('Excel CSV डाउनलोड हो गया!');
+    }
+
+    // Period calculation: 16th of previous month to 15th of selected month
+    function computePeriod16to15(month1to12, year) {
+      const prevM = month1to12 === 1 ? 12 : month1to12 - 1;
+      const prevY = month1to12 === 1 ? year - 1 : year;
+      const fromStr = `16/${String(prevM).padStart(2,'0')}/${prevY}`;
+      const toStr = `15/${String(month1to12).padStart(2,'0')}/${year}`;
+      return { fromStr, toStr, ym: `${year}-${String(month1to12).padStart(2,'0')}`, prevYm: `${prevY}-${String(prevM).padStart(2,'0')}` };
+    }
+
+    function populateMonthYearSelects(mSelId, ySelId, defM, defY, onChangeFn) {
+      const mSel = document.getElementById(mSelId);
+      const ySel = document.getElementById(ySelId);
+      mSel.innerHTML = MONTHS_HI.map((name, idx) => `<option value="${idx + 1}" ${idx + 1 === defM ? 'selected' : ''}>${name}</option>`).join('');
+      const years = [2024, 2025, 2026, 2027, 2028];
+      ySel.innerHTML = years.map(y => `<option value="${y}" ${y === defY ? 'selected' : ''}>${y}</option>`).join('');
+      mSel.addEventListener('change', onChangeFn);
+      ySel.addEventListener('change', onChangeFn);
+    }
+
+    function populatePeriodDropdowns(fromStr, toStr) {
+      const fDd = document.getElementById('salFromDd');
+      const tDd = document.getElementById('salToDd');
+      const options = [];
+      for (let y = 2024; y <= 2028; y++) {
+        for (let m = 1; m <= 12; m++) {
+          const mm = String(m).padStart(2, '0');
+          options.push(`16/${mm}/${y}`);
+          options.push(`15/${mm}/${y}`);
+        }
+      }
+      fDd.innerHTML = options.map(d => `<option value="${d}" ${d === fromStr ? 'selected' : ''}>${d}</option>`).join('');
+      tDd.innerHTML = options.map(d => `<option value="${d}" ${d === toStr ? 'selected' : ''}>${d}</option>`).join('');
+      document.getElementById('salFromPrint').textContent = fromStr;
+      document.getElementById('salToPrint').textContent = toStr;
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('bg-white', 'text-blue-900', 'shadow-sm');
+          b.classList.add('text-blue-100', 'hover:bg-white/10');
+        });
+        btn.classList.add('bg-white', 'text-blue-900', 'shadow-sm');
+        btn.classList.remove('text-blue-100', 'hover:bg-white/10');
+        document.querySelectorAll('.tab-panel').forEach(p => { p.classList.add('hidden'); p.classList.remove('active-print'); });
+        const panel = document.getElementById(`panel-${target}`);
+        panel.classList.remove('hidden'); panel.classList.add('active-print');
+        if (target === 'salary') syncSalaryFromAttendance(true);
+      });
+    });
+
+    // 1. TEACHERS
+    let teachers = getStore(KEYS.teachers, DEFAULT_TEACHERS);
+    function resetTeacherForm() { document.getElementById('teacherForm').reset(); document.getElementById('t_id').value = ''; }
+
+    document.getElementById('teacherForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('t_id').value || String(Date.now());
+      const rec = {
+        id,
+        nameHi: document.getElementById('t_nameHi').value.trim(),
+        nameEn: document.getElementById('t_nameEn').value.trim(),
+        father: document.getElementById('t_father').value.trim(),
+        dob: document.getElementById('t_dob').value,
+        gender: document.getElementById('t_gender').value,
+        blood: document.getElementById('t_blood').value.trim(),
+        caste: document.getElementById('t_caste').value.trim(),
+        category: document.getElementById('t_category').value,
+        designation: document.getElementById('t_designation').value.trim(),
+        empCode: document.getElementById('t_empCode').value.trim(),
+        firstJoin: document.getElementById('t_firstJoin').value,
+        joinDate: document.getElementById('t_joinDate').value,
+        promoDate: document.getElementById('t_promoDate').value,
+        curJoin: document.getElementById('t_curJoin').value,
+        apptSubject: document.getElementById('t_apptSubject').value.trim(),
+        subjects: document.getElementById('t_subjects').value.trim(),
+        aadhaar: document.getElementById('t_aadhaar').value.trim(),
+        pan: document.getElementById('t_pan').value.trim(),
+        voterId: document.getElementById('t_voterId').value.trim(),
+        mobile: document.getElementById('t_mobile').value.trim(),
+        email: document.getElementById('t_email').value.trim(),
+        bank: document.getElementById('t_bank').value.trim(),
+        pran: document.getElementById('t_pran').value.trim(),
+        qual: document.getElementById('t_qual').value.trim(),
+        address: document.getElementById('t_address').value.trim(),
+        training: document.getElementById('t_training').value.trim()
+      };
+      const idx = teachers.findIndex(x => x.id === id);
+      if (idx >= 0) teachers[idx] = rec; else teachers.push(rec);
+      setStore(KEYS.teachers, teachers);
+      resetTeacherForm(); renderTeachers();
+      showToast('शिक्षक बायोडाटा के सभी बिंदु सहेजे गए!');
+    });
+
+    function editTeacher(id) {
+      const r = teachers.find(x => x.id === id); if (!r) return;
+      ['t_id','nameHi','nameEn','father','dob','gender','blood','caste','category','designation','empCode','firstJoin','joinDate','promoDate','curJoin','apptSubject','subjects','aadhaar','pan','voterId','mobile','email','bank','pran','qual','address','training'].forEach(k => {
+        const el = document.getElementById(k === 't_id' ? 't_id' : 't_' + k);
+        if (el) el.value = r[k] || '';
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteTeacher(id) {
+      askDelete('क्या आप इस शिक्षक का बायोडाटा हटाना चाहते हैं?', () => {
+        teachers = teachers.filter(x => x.id !== id);
+        setStore(KEYS.teachers, teachers); renderTeachers();
+      });
+    }
+
+    function renderTeachers() {
+      document.getElementById('teacherCount').textContent = teachers.length;
+      const tbody = document.getElementById('teacherTableBody');
+      if (!teachers.length) { tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-slate-400">कोई रिकॉर्ड नहीं</td></tr>`; return; }
+      tbody.innerHTML = teachers.map((r, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="border border-slate-200 p-2">${i + 1}</td>
+          <td class="border border-slate-200 p-2"><div class="font-bold">${r.nameHi}</div><div class="text-[10px] text-slate-500">पिता: ${r.father || '—'} | DOB: ${r.dob || '—'}</div></td>
+          <td class="border border-slate-200 p-2"><div>${r.blood || '—'} / ${r.caste || '—'}</div><div class="text-[10px] text-slate-500">${r.category || ''}</div></td>
+          <td class="border border-slate-200 p-2"><div class="font-semibold">${r.designation}</div><div class="text-[10px] text-slate-500">${r.empCode || ''}</div></td>
+          <td class="border border-slate-200 p-2 text-[10px]"><div>ग्रहण: ${r.joinDate || '—'}</div><div>प्रमोशन: ${r.promoDate || '—'}</div><div>पदस्थापना: ${r.curJoin || '—'}</div></td>
+          <td class="border border-slate-200 p-2 text-[10px]"><div>नियुक्ति: ${r.apptSubject || '—'}</div><div>पढ़ाते: ${r.subjects || '—'}</div></td>
+          <td class="border border-slate-200 p-2 text-[10px]"><div>आधार: ${r.aadhaar || '—'}</div><div>PAN: ${r.pan || '—'}</div><div>Voter: ${r.voterId || '—'}</div></td>
+          <td class="border border-slate-200 p-2 text-[10px]"><div>${r.mobile || ''}</div><div>${r.bank || ''}</div><div>${r.qual || ''}</div></td>
+          <td class="no-print border border-slate-200 p-2 text-center whitespace-nowrap">
+            <button onclick="editTeacher('${r.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs font-semibold mr-1">✏️</button>
+            <button onclick="deleteTeacher('${r.id}')" class="px-2 py-1 rounded bg-red-50 text-red-700 text-xs font-semibold">🗑️</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function exportTeachersCSV() {
+      downloadCSV('teacher_biodata_salamali_v34.csv',
+        ['क्र.','नाम','पिता','DOB','रक्त समूह','जाति','श्रेणी','पदनाम','कोड','प्रथम नियुक्ति','कार्यभार ग्रहण','प्रमोशन','पदस्थापना','नियुक्ति विषय','पढ़ाए विषय','आधार','PAN','Voter ID','मोबाइल','बैंक','योग्यता'],
+        teachers.map((r, i) => [i+1, r.nameHi, r.father, r.dob, r.blood, r.caste, r.category, r.designation, r.empCode, r.firstJoin, r.joinDate, r.promoDate, r.curJoin, r.apptSubject, r.subjects, r.aadhaar, r.pan, r.voterId, r.mobile, r.bank, r.qual])
+      );
+    }
+
+    // 2. NON-TEACHING
+    let nonTeachers = getStore(KEYS.nonTeaching, DEFAULT_NON_TEACHERS);
+    function resetNonTeacherForm() { document.getElementById('nonTeacherForm').reset(); document.getElementById('nt_id').value = ''; }
+
+    document.getElementById('nonTeacherForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('nt_id').value || String(Date.now());
+      const rec = {
+        id,
+        name: document.getElementById('nt_name').value.trim(),
+        father: document.getElementById('nt_father').value.trim(),
+        dob: document.getElementById('nt_dob').value,
+        bloodCaste: document.getElementById('nt_bloodCaste').value.trim(),
+        gender: document.getElementById('nt_gender').value,
+        category: document.getElementById('nt_category').value,
+        mobile: document.getElementById('nt_mobile').value.trim(),
+        post: document.getElementById('nt_post').value,
+        type: document.getElementById('nt_type').value,
+        joinDate: document.getElementById('nt_joinDate').value,
+        aadhaar: document.getElementById('nt_aadhaar').value.trim(),
+        idDocs: document.getElementById('nt_idDocs').value.trim(),
+        bank: document.getElementById('nt_bank').value.trim(),
+        qual: document.getElementById('nt_qual').value.trim(),
+        exp: document.getElementById('nt_exp').value.trim(),
+        address: document.getElementById('nt_address').value.trim()
+      };
+      const idx = nonTeachers.findIndex(x => x.id === id);
+      if (idx >= 0) nonTeachers[idx] = rec; else nonTeachers.push(rec);
+      setStore(KEYS.nonTeaching, nonTeachers);
+      resetNonTeacherForm(); renderNonTeachers();
+      showToast('गैर-शिक्षकीय बायोडाटा सहेजा गया!');
+    });
+
+    function editNonTeacher(id) {
+      const r = nonTeachers.find(x => x.id === id); if (!r) return;
+      ['nt_id','name','father','dob','bloodCaste','gender','category','mobile','post','type','joinDate','aadhaar','idDocs','bank','qual','exp','address'].forEach(k => {
+        const el = document.getElementById(k === 'nt_id' ? 'nt_id' : 'nt_' + k);
+        if (el) el.value = r[k] || '';
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteNonTeacher(id) {
+      askDelete('क्या आप इस कर्मचारी का रिकॉर्ड हटाना चाहते हैं?', () => {
+        nonTeachers = nonTeachers.filter(x => x.id !== id);
+        setStore(KEYS.nonTeaching, nonTeachers); renderNonTeachers();
+      });
+    }
+
+    function renderNonTeachers() {
+      document.getElementById('ntCount').textContent = nonTeachers.length;
+      const tbody = document.getElementById('ntTableBody');
+      tbody.innerHTML = nonTeachers.map((r, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="border border-slate-200 p-2">${i+1}</td>
+          <td class="border border-slate-200 p-2"><div class="font-bold">${r.name}</div><div class="text-xs text-slate-500">पिता: ${r.father || '—'} | DOB: ${r.dob || '—'}</div></td>
+          <td class="border border-slate-200 p-2"><div>${r.post}</div><div class="text-xs text-slate-500">${r.type}</div></td>
+          <td class="border border-slate-200 p-2 text-xs">${r.bloodCaste || '—'} / ${r.category || ''}</td>
+          <td class="border border-slate-200 p-2 text-xs"><div>आधार: ${r.aadhaar || '—'}</div><div>${r.idDocs || ''}</div></td>
+          <td class="border border-slate-200 p-2 text-xs"><div>${r.mobile || '—'}</div><div>${r.bank || ''}</div></td>
+          <td class="border border-slate-200 p-2 text-xs"><div>${r.qual || '—'} ${r.exp ? '('+r.exp+' वर्ष)' : ''}</div><div>${r.address || ''}</div></td>
+          <td class="no-print border border-slate-200 p-2 text-center whitespace-nowrap">
+            <button onclick="editNonTeacher('${r.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs font-semibold mr-1">✏️</button>
+            <button onclick="deleteNonTeacher('${r.id}')" class="px-2 py-1 rounded bg-red-50 text-red-700 text-xs font-semibold">🗑️</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function exportNonTeachersCSV() {
+      downloadCSV('non_teaching_biodata_salamali_v34.csv',
+        ['क्र.','नाम','पिता','DOB','रक्त/जाति','श्रेणी','पद','प्रकार','मोबाइल','आधार','PAN/Voter','बैंक','योग्यता','अनुभव','पता'],
+        nonTeachers.map((r, i) => [i+1, r.name, r.father, r.dob, r.bloodCaste, r.category, r.post, r.type, r.mobile, r.aadhaar, r.idDocs, r.bank, r.qual, r.exp, r.address])
+      );
+    }
+
+    // 3. ATTENDANCE + 4. SALARY AUTO SYNC (16 -> 15)
+    let attData = getStore(KEYS.attendance, {});
+    let salaryData = getStore(KEYS.salary, []);
+    let salaryRemarks = getStore(KEYS.salaryRemarks, {});
+    const STATUS_CYCLE = ['', 'P', 'A', 'CL', 'EL', 'OD', 'H'];
+    const STATUS_CLASS = {
+      'P': 'bg-emerald-100 text-emerald-800 font-bold',
+      'A': 'bg-red-100 text-red-700 font-bold',
+      'CL': 'bg-amber-100 text-amber-800 font-bold',
+      'EL': 'bg-purple-100 text-purple-800 font-bold',
+      'OD': 'bg-blue-100 text-blue-800 font-bold',
+      'H': 'bg-slate-200 text-slate-600 font-bold'
+    };
+
+    function getDaysInMonth(ym) { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); }
+
+    function onAttMonthYearChange() {
+      const m = parseInt(document.getElementById('attMonthSel').value, 10);
+      const y = parseInt(document.getElementById('attYearSel').value, 10);
+      const p = computePeriod16to15(m, y);
+      document.getElementById('attMonthLabel').textContent = `${MONTHS_HI[m-1]} - ${y}`;
+      document.getElementById('attFromLbl').textContent = p.fromStr;
+      document.getElementById('attToLbl').textContent = p.toStr;
+      document.getElementById('attPeriodBadge').textContent = `${p.fromStr} से ${p.toStr}`;
+      // Keep Salary month/year in sync too
+      document.getElementById('salMonthSel').value = String(m);
+      document.getElementById('salYearSel').value = String(y);
+      renderAttendance();
+    }
+
+    function onSalMonthYearChange() {
+      const m = parseInt(document.getElementById('salMonthSel').value, 10);
+      const y = parseInt(document.getElementById('salYearSel').value, 10);
+      const p = computePeriod16to15(m, y);
+      document.getElementById('salMonthLabel').textContent = `${MONTHS_HI[m-1]} - ${y}`;
+      populatePeriodDropdowns(p.fromStr, p.toStr);
+      // Keep Attendance month/year in sync too
+      document.getElementById('attMonthSel').value = String(m);
+      document.getElementById('attYearSel').value = String(y);
+      document.getElementById('attMonthLabel').textContent = `${MONTHS_HI[m-1]} - ${y}`;
+      document.getElementById('attFromLbl').textContent = p.fromStr;
+      document.getElementById('attToLbl').textContent = p.toStr;
+      document.getElementById('attPeriodBadge').textContent = `${p.fromStr} से ${p.toStr}`;
+      syncSalaryFromAttendance(true);
+    }
+
+    function importTeachersToAttendance() {
+      const ym = `${document.getElementById('attYearSel').value}-${String(document.getElementById('attMonthSel').value).padStart(2,'0')}`;
+      if (!attData[ym]) attData[ym] = [];
+      let added = 0;
+      teachers.forEach(t => {
+        if (!attData[ym].some(x => x.name === t.nameHi)) {
+          attData[ym].push({ id: String(Date.now()+Math.random()), name: t.nameHi, post: t.designation, days: {} });
+          added++;
+        }
+      });
+      setStore(KEYS.attendance, attData);
+      renderAttendance();
+      showToast(added ? `${added} शिक्षक उपस्थिति में जोड़े गए!` : 'सभी शिक्षक पहले से मौजूद हैं।');
+    }
+
+    document.getElementById('attQuickForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const ym = `${document.getElementById('attYearSel').value}-${String(document.getElementById('attMonthSel').value).padStart(2,'0')}`;
+      if (!attData[ym]) attData[ym] = [];
+      attData[ym].push({ id: String(Date.now()), name: document.getElementById('attTeacherName').value.trim(), post: document.getElementById('attTeacherPost').value.trim() || 'शिक्षक', days: {} });
+      setStore(KEYS.attendance, attData); e.target.reset(); renderAttendance();
+    });
+
+    function toggleAttDay(rowId, day) {
+      const ym = `${document.getElementById('attYearSel').value}-${String(document.getElementById('attMonthSel').value).padStart(2,'0')}`;
+      const row = (attData[ym] || []).find(r => r.id === rowId); if (!row) return;
+      row.days[day] = STATUS_CYCLE[(STATUS_CYCLE.indexOf(row.days[day] || '') + 1) % STATUS_CYCLE.length];
+      setStore(KEYS.attendance, attData); renderAttendance();
+    }
+
+    function deleteAttRow(rowId) {
+      const ym = `${document.getElementById('attYearSel').value}-${String(document.getElementById('attMonthSel').value).padStart(2,'0')}`;
+      askDelete('इस शिक्षक को इस माह की उपस्थिति पंजी से हटाएं?', () => {
+        attData[ym] = (attData[ym] || []).filter(r => r.id !== rowId);
+        setStore(KEYS.attendance, attData); renderAttendance();
+      });
+    }
+
+    function renderAttendance() {
+      const ym = `${document.getElementById('attYearSel').value}-${String(document.getElementById('attMonthSel').value).padStart(2,'0')}`;
+      const days = getDaysInMonth(ym);
+      const rows = attData[ym] || [];
+      let headHtml = `<tr><th class="border border-slate-200 p-1.5 text-left min-w-[130px]">शिक्षक का नाम</th>`;
+      for (let d = 1; d <= days; d++) headHtml += `<th class="border border-slate-200 p-1 text-center w-6">${d}</th>`;
+      headHtml += `<th class="border border-slate-200 p-1 text-center bg-emerald-50">P</th><th class="border border-slate-200 p-1 text-center bg-amber-50">CL</th><th class="border border-slate-200 p-1 text-center bg-purple-50">EL</th><th class="border border-slate-200 p-1 text-center bg-red-50">A</th><th class="no-print border border-slate-200 p-1 text-center">✕</th></tr>`;
+      document.getElementById('attTableHead').innerHTML = headHtml;
+      const tbody = document.getElementById('attTableBody');
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="${days+6}" class="p-4 text-center text-slate-400">इस माह के लिए कोई उपस्थिति डेटा नहीं है।</td></tr>`; return; }
+      tbody.innerHTML = rows.map(r => {
+        let p=0, cl=0, el=0, a=0, cells='';
+        for (let d = 1; d <= days; d++) {
+          const st = (r.days && r.days[d]) || '';
+          if (st==='P') p++; if (st==='CL') cl++; if (st==='EL') el++; if (st==='A') a++;
+          cells += `<td onclick="toggleAttDay('${r.id}',${d})" class="border border-slate-200 p-1 text-center cursor-pointer ${STATUS_CLASS[st] || ''}">${st}</td>`;
+        }
+        return `<tr><td class="border border-slate-200 p-1.5 font-semibold">${r.name}<div class="text-[10px] text-slate-500">${r.post||''}</div></td>${cells}<td class="border border-slate-200 p-1 text-center font-bold text-emerald-700">${p}</td><td class="border border-slate-200 p-1 text-center font-bold text-amber-700">${cl}</td><td class="border border-slate-200 p-1 text-center font-bold text-purple-700">${el}</td><td class="border border-slate-200 p-1 text-center font-bold text-red-700">${a}</td><td class="no-print border border-slate-200 p-1 text-center"><button onclick="deleteAttRow('${r.id}')" class="text-red-600 font-bold">✕</button></td></tr>`;
+      }).join('');
+    }
+
+    function exportAttendanceCSV() {
+      const ym = `${document.getElementById('attYearSel').value}-${String(document.getElementById('attMonthSel').value).padStart(2,'0')}`;
+      const days = getDaysInMonth(ym);
+      const rows = attData[ym] || [];
+      downloadCSV(`teacher_attendance_${ym}.csv`, ['शिक्षक','पद',...Array.from({length:days},(_,i)=>String(i+1)),'P','CL','EL','A'],
+        rows.map(r => {
+          let p=0,cl=0,el=0,a=0; const vals=[];
+          for (let d=1;d<=days;d++){ const st=(r.days&&r.days[d])||''; if(st==='P')p++;if(st==='CL')cl++;if(st==='EL')el++;if(st==='A')a++; vals.push(st); }
+          return [r.name,r.post||'',...vals,p,cl,el,a];
+        }));
+    }
+
+    function resetSalaryForm() { document.getElementById('salaryForm').reset(); document.getElementById('s_id').value = ''; }
+
+    function syncSalaryFromAttendance(silent) {
+      const m = parseInt(document.getElementById('salMonthSel').value, 10);
+      const y = parseInt(document.getElementById('salYearSel').value, 10);
+      const p = computePeriod16to15(m, y);
+      const prevRows = attData[p.prevYm] || [];
+      const curRows = attData[p.ym] || [];
+      const prevDays = getDaysInMonth(p.prevYm);
+      const statsMap = {};
+
+      const tally = (rows, startD, endD) => {
+        rows.forEach(r => {
+          if (!statsMap[r.name]) statsMap[r.name] = { post: r.post || 'शिक्षक', edu: 0, p: 0, leave: 0 };
+          for (let d = startD; d <= endD; d++) {
+            const st = (r.days && r.days[d]) || '';
+            if (st && st !== 'H') statsMap[r.name].edu++;
+            if (st === 'P') statsMap[r.name].p++;
+            if (st === 'CL' || st === 'EL') statsMap[r.name].leave++;
+          }
+        });
+      };
+      tally(prevRows, 16, prevDays);
+      tally(curRows, 1, 15);
+
+      const ym = p.ym;
+      let updated = 0;
+      Object.keys(statsMap).forEach(name => {
+        const st = statsMap[name];
+        const existingIdx = salaryData.findIndex(s => s.month === ym && s.name === name);
+        if (existingIdx >= 0) {
+          salaryData[existingIdx].eduDays = st.edu;
+          salaryData[existingIdx].presentDays = st.p;
+          salaryData[existingIdx].leaveDays = st.leave;
+        } else {
+          salaryData.push({
+            id: String(Date.now() + Math.random()),
+            month: ym, name, post: st.post, code: '',
+            eduDays: st.edu, presentDays: st.p, leaveDays: st.leave,
+            basic: 0, da: 0, hra: 0, deduct: 0, bank: ''
+          });
+        }
+        updated++;
+      });
+      setStore(KEYS.salary, salaryData);
+      renderSalary();
+      if (!silent) showToast(updated ? `${updated} कर्मचारियों का वेतन पत्रक उपस्थिति (16-15) से अपडेट हुआ!` : 'उपस्थिति डेटा नहीं मिला।');
+    }
+
+    document.getElementById('salaryForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const ym = `${document.getElementById('salYearSel').value}-${String(document.getElementById('salMonthSel').value).padStart(2,'0')}`;
+      const id = document.getElementById('s_id').value || String(Date.now());
+      const rec = {
+        id, month: ym,
+        name: document.getElementById('s_name').value.trim(),
+        post: 'शिक्षक',
+        code: document.getElementById('s_code').value.trim(),
+        eduDays: 25, presentDays: 25, leaveDays: 0,
+        basic: parseFloat(document.getElementById('s_basic').value) || 0,
+        da: parseFloat(document.getElementById('s_da').value) || 0,
+        hra: parseFloat(document.getElementById('s_hra').value) || 0,
+        deduct: parseFloat(document.getElementById('s_deduct').value) || 0,
+        bank: document.getElementById('s_bank').value.trim()
+      };
+      const idx = salaryData.findIndex(x => x.id === id);
+      if (idx >= 0) { rec.eduDays = salaryData[idx].eduDays; rec.presentDays = salaryData[idx].presentDays; rec.leaveDays = salaryData[idx].leaveDays; salaryData[idx] = rec; }
+      else salaryData.push(rec);
+      setStore(KEYS.salary, salaryData); resetSalaryForm(); renderSalary();
+      showToast('वेतन रिकॉर्ड सहेजा गया!');
+    });
+
+    function saveSalaryRemark(ym, id, val) {
+      salaryRemarks[ym] = salaryRemarks[ym] || {};
+      salaryRemarks[ym][id] = val;
+      setStore(KEYS.salaryRemarks, salaryRemarks);
+    }
+    function updateSalaryField(id, field, val) {
+      const idx = salaryData.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        salaryData[idx][field] = val;
+        setStore(KEYS.salary, salaryData);
+      }
+    }
+
+    function editSalary(id) {
+      const r = salaryData.find(x => x.id === id); if (!r) return;
+      document.getElementById('s_id').value = r.id;
+      document.getElementById('s_name').value = r.name || '';
+      document.getElementById('s_code').value = r.code || '';
+      document.getElementById('s_basic').value = r.basic || 0;
+      document.getElementById('s_da').value = r.da || 0;
+      document.getElementById('s_hra').value = r.hra || 0;
+      document.getElementById('s_deduct').value = r.deduct || 0;
+      document.getElementById('s_bank').value = r.bank || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteSalary(id) {
+      askDelete('क्या आप यह वेतन रिकॉर्ड हटाना चाहते हैं?', () => {
+        salaryData = salaryData.filter(x => x.id !== id);
+        setStore(KEYS.salary, salaryData); renderSalary();
+      });
+    }
+
+    function renderSalary() {
+      const m = parseInt(document.getElementById('salMonthSel').value, 10);
+      const y = parseInt(document.getElementById('salYearSel').value, 10);
+      const ym = `${y}-${String(m).padStart(2,'0')}`;
+      document.getElementById('salMonthLabel').textContent = `${MONTHS_HI[m-1]} - ${y}`;
+      document.getElementById('salFromPrint').textContent = document.getElementById('salFromDd').value;
+      document.getElementById('salToPrint').textContent = document.getElementById('salToDd').value;
+
+      const rows = salaryData.filter(r => r.month === ym);
+      const tbody = document.getElementById('salTableBody');
+      const tfoot = document.getElementById('salTableFoot');
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="14" class="p-4 text-center text-slate-400">इस माह के लिए कोई रिकॉर्ड नहीं है।</td></tr>`; tfoot.innerHTML = ''; return; }
+      let sumB=0,sumD=0,sumH=0,sumG=0,sumDed=0,sumN=0;
+      const remMap = salaryRemarks[ym] || {};
+      tbody.innerHTML = rows.map((r, i) => {
+        const gross = (r.basic||0)+(r.da||0)+(r.hra||0);
+        const net = gross-(r.deduct||0);
+        sumB+=r.basic||0; sumD+=r.da||0; sumH+=r.hra||0; sumG+=gross; sumDed+=r.deduct||0; sumN+=net;
+        const remVal = remMap[r.id] || '';
+        return `<tr class="hover:bg-slate-50">
+          <td class="border border-slate-200 p-2">${i+1}</td>
+          <td class="border border-slate-200 p-1.5 sal-wrap-cell"><textarea class="sal-textarea sal-textarea-name" onchange="updateSalaryField('${r.id}','name',this.value)">${r.name || ''}</textarea><div class="text-[10px] text-slate-500 px-1">${r.post||''}</div></td>
+          <td class="border border-slate-200 p-1.5 sal-wrap-cell"><textarea class="sal-textarea sal-textarea-school" onchange="updateSalaryField('${r.id}','school',this.value)">${r.school || 'शास. पूर्व माध्य. शाला सालामाली'}</textarea></td>
+          <td class="border border-slate-200 p-2 text-center">${r.eduDays ?? '-'}</td>
+          <td class="border border-slate-200 p-2 text-center font-bold text-emerald-700">${r.presentDays ?? '-'}</td>
+          <td class="border border-slate-200 p-2 text-center">${r.leaveDays ?? '-'}</td>
+          <td class="border border-slate-200 p-2 text-right">₹${(r.basic||0).toFixed(0)}</td>
+          <td class="border border-slate-200 p-2 text-right">₹${(r.da||0).toFixed(0)}</td>
+          <td class="border border-slate-200 p-2 text-right">₹${(r.hra||0).toFixed(0)}</td>
+          <td class="border border-slate-200 p-2 text-right font-bold">₹${gross.toFixed(0)}</td>
+          <td class="border border-slate-200 p-2 text-right text-red-600">₹${(r.deduct||0).toFixed(0)}</td>
+          <td class="border border-slate-200 p-2 text-right font-bold text-emerald-700">₹${net.toFixed(0)}</td>
+          <td class="border border-slate-200 p-2"><textarea class="sal-textarea sal-textarea-remark" onchange="saveSalaryRemark('${ym}','${r.id}',this.value)">${remVal}</textarea></td>
+          <td class="no-print border border-slate-200 p-2 text-center whitespace-nowrap">
+            <button onclick="editSalary('${r.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs font-semibold mr-1">✏️</button>
+            <button onclick="deleteSalary('${r.id}')" class="px-2 py-1 rounded bg-red-50 text-red-700 text-xs font-semibold">🗑️</button>
+          </td>
+        </tr>`;
+      }).join('');
+      tfoot.innerHTML = `<tr><td colspan="6" class="border border-slate-200 p-2 text-right">कुल योग:</td><td class="border border-slate-200 p-2 text-right">₹${sumB.toFixed(0)}</td><td class="border border-slate-200 p-2 text-right">₹${sumD.toFixed(0)}</td><td class="border border-slate-200 p-2 text-right">₹${sumH.toFixed(0)}</td><td class="border border-slate-200 p-2 text-right">₹${sumG.toFixed(0)}</td><td class="border border-slate-200 p-2 text-right text-red-700">₹${sumDed.toFixed(0)}</td><td class="border border-slate-200 p-2 text-right text-emerald-800">₹${sumN.toFixed(0)}</td><td colspan="2" class="border border-slate-200 p-2"></td></tr>`;
+    }
+
+    function exportSalaryCSV() {
+      const m = parseInt(document.getElementById('salMonthSel').value, 10);
+      const y = parseInt(document.getElementById('salYearSel').value, 10);
+      const ym = `${y}-${String(m).padStart(2,'0')}`;
+      const rows = salaryData.filter(r => r.month === ym);
+      const remMap = salaryRemarks[ym] || {};
+      downloadCSV(`vetan_bhugtan_patrak_${ym}.csv`, ['क्र.','नाम','शिक्षा दिवस','उपस्थिति','अवकाश','मूल','DA','HRA','कुल','कटौती','शुद्ध','रिमार्क'],
+        rows.map((r,i)=>{ const g=(r.basic||0)+(r.da||0)+(r.hra||0); return [i+1,r.name,r.eduDays,r.presentDays,r.leaveDays,r.basic,r.da,r.hra,g,r.deduct,g-(r.deduct||0),remMap[r.id]||'']; }));
+    }
+
+    // 5. IFA MONITORING
+    let ifaData = getStore(KEYS.ifa, []);
+    let ifaStockMap = getStore(KEYS.ifaStock, {});
+    const now = new Date();
+    const curMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    const ifaMonthInput = document.getElementById('ifaMonth');
+    ifaMonthInput.value = curMonth;
+    ifaMonthInput.addEventListener('change', () => { loadIfaStockInputs(); renderIFA(); });
+    document.getElementById('ifaTabletType').addEventListener('change', renderIFA);
+
+    function loadIfaStockInputs() {
+      const s = ifaStockMap[ifaMonthInput.value || curMonth] || { opening: 0, received: 0 };
+      document.getElementById('ifaOpening').value = s.opening || 0;
+      document.getElementById('ifaReceived').value = s.received || 0;
+    }
+    function resetIfaForm() { document.getElementById('ifaForm').reset(); document.getElementById('ifa_id').value = ''; }
+
+    document.getElementById('ifaForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('ifa_id').value || String(Date.now());
+      const rec = {
+        id, month: ifaMonthInput.value || curMonth,
+        admNo: document.getElementById('ifa_admNo').value.trim(), name: document.getElementById('ifa_name').value.trim(),
+        cls: document.getElementById('ifa_class').value, gender: document.getElementById('ifa_gender').value,
+        t1: document.getElementById('ifa_t1').value, t2: document.getElementById('ifa_t2').value,
+        t3: document.getElementById('ifa_t3').value, t4: document.getElementById('ifa_t4').value,
+        t5: document.getElementById('ifa_t5').value, remarks: document.getElementById('ifa_remarks').value.trim()
+      };
+      const idx = ifaData.findIndex(x => x.id === id);
+      if (idx>=0) ifaData[idx]=rec; else ifaData.push(rec);
+      setStore(KEYS.ifa, ifaData); resetIfaForm(); renderIFA();
+    });
+
+    function editIfa(id) {
+      const r = ifaData.find(x => x.id === id); if (!r) return;
+      ['ifa_id','admNo','name','cls','gender','t1','t2','t3','t4','t5','remarks'].forEach(k => {
+        const el = document.getElementById(k==='ifa_id'?'ifa_id':'ifa_'+k); if(el) el.value = r[k]||'';
+      });
+    }
+    function deleteIfa(id) { askDelete('क्या आप इस विद्यार्थी का IFA रिकॉर्ड हटाना चाहते हैं?', () => { ifaData = ifaData.filter(x=>x.id!==id); setStore(KEYS.ifa, ifaData); renderIFA(); }); }
+
+    function renderIFA() {
+      const ym = ifaMonthInput.value || curMonth;
+      document.getElementById('ifaMonthLabel').textContent = ym;
+      document.getElementById('ifaTabletLabel').textContent = document.getElementById('ifaTabletType').value;
+      const opening = parseInt(document.getElementById('ifaOpening').value) || 0;
+      const received = parseInt(document.getElementById('ifaReceived').value) || 0;
+      ifaStockMap[ym] = { opening, received }; setStore(KEYS.ifaStock, ifaStockMap);
+      const rows = ifaData.filter(r => r.month === ym);
+      let totalConsumed = 0, ifa4Plus = 0;
+      const tbody = document.getElementById('ifaTableBody');
+      if (!rows.length) tbody.innerHTML = `<tr><td colspan="12" class="p-4 text-center text-slate-400">कोई रिकॉर्ड नहीं</td></tr>`;
+      else tbody.innerHTML = rows.map((r,i) => {
+        const count = [r.t1,r.t2,r.t3,r.t4,r.t5].filter(v=>v==='✓').length;
+        totalConsumed += count; if (count >= 4) ifa4Plus++;
+        return `<tr><td class="border border-slate-200 p-2">${i+1}</td><td class="border border-slate-200 p-2">${r.admNo||''}</td><td class="border border-slate-200 p-2 font-semibold">${r.name}</td><td class="border border-slate-200 p-2 text-xs">${r.cls} (${r.gender})</td><td class="border border-slate-200 p-2 text-center">${r.t1||'—'}</td><td class="border border-slate-200 p-2 text-center">${r.t2||'—'}</td><td class="border border-slate-200 p-2 text-center">${r.t3||'—'}</td><td class="border border-slate-200 p-2 text-center">${r.t4||'—'}</td><td class="border border-slate-200 p-2 text-center">${r.t5||'—'}</td><td class="border border-slate-200 p-2 text-center font-bold text-emerald-700">${count}</td><td class="border border-slate-200 p-2 text-xs">${r.remarks||''}</td><td class="no-print border border-slate-200 p-2 text-center"><button onclick="editIfa('${r.id}')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs mr-1">✏️</button><button onclick="deleteIfa('${r.id}')" class="px-2 py-1 rounded bg-red-50 text-red-700 text-xs">🗑️</button></td></tr>`;
+      }).join('');
+      document.getElementById('ifaTotalStudents').textContent = rows.length;
+      document.getElementById('ifa4PlusCount').textContent = ifa4Plus;
+      const avail = opening + received;
+      document.getElementById('ifaConsumed').textContent = totalConsumed;
+      document.getElementById('ifaClosing').textContent = avail - totalConsumed;
+    }
+
+    function exportIfaCSV() {
+      const ym = ifaMonthInput.value || curMonth;
+      const rows = ifaData.filter(r => r.month === ym);
+      downloadCSV(`ifa_monitoring_${ym}.csv`, ['क्र.','दाखिल क्र.','नाम','कक्षा','लिंग','म1','म2','म3','म4','म5','कुल','टिप्पणी'],
+        rows.map((r,i)=>[i+1,r.admNo,r.name,r.cls,r.gender,r.t1,r.t2,r.t3,r.t4,r.t5,[r.t1,r.t2,r.t3,r.t4,r.t5].filter(v=>v==='✓').length,r.remarks]));
+    }
+
+    // Init
+    populateMonthYearSelects('attMonthSel', 'attYearSel', 12, 2026, onAttMonthYearChange);
+    populateMonthYearSelects('salMonthSel', 'salYearSel', 12, 2026, onSalMonthYearChange);
+    const initPeriod = computePeriod16to15(12, 2026);
+    populatePeriodDropdowns(initPeriod.fromStr, initPeriod.toStr);
+    document.getElementById('salFromDd').addEventListener('change', e => { document.getElementById('salFromPrint').textContent = e.target.value; });
+    document.getElementById('salToDd').addEventListener('change', e => { document.getElementById('salToPrint').textContent = e.target.value; });
+    document.getElementById('attMonthLabel').textContent = 'दिसंबर - 2026';
+    document.getElementById('salMonthLabel').textContent = 'दिसंबर - 2026';
+    document.getElementById('attPeriodBadge').textContent = `${initPeriod.fromStr} से ${initPeriod.toStr}`;
+    loadIfaStockInputs();
+    renderTeachers();
+    renderNonTeachers();
+    renderAttendance();
+    syncSalaryFromAttendance(true);
+    renderIFA();
+  </script>
+</body>
+</html>
